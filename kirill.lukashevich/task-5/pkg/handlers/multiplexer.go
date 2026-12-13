@@ -6,7 +6,6 @@ import (
 	"sync"
 )
 
-// MultiplexerFunc forwards strings from all inputs to the same output.
 func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan string) error {
 	var readers sync.WaitGroup
 

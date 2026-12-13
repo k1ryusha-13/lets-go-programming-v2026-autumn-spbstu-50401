@@ -7,7 +7,6 @@ import (
 
 var errNoOutputs = errors.New("separator requires at least one output")
 
-// SeparatorFunc sends consecutive strings to the outputs in turn.
 func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string) error {
 	if len(outputs) == 0 {
 		return errNoOutputs
