@@ -15,15 +15,58 @@ func New(size int) *Conveyer {
 	return &Conveyer{
 		size:     size,
 		channels: make(map[string]chan string),
+		handlers: nil,
 	}
 }
 
 func (c *Conveyer) channel(name string) chan string {
-	ch, ok := c.channels[name]
+	channel, ok := c.channels[name]
 	if !ok {
-		ch = make(chan string, c.size)
-		c.channels[name] = ch
+		channel = make(chan string, c.size)
+		c.channels[name] = channel
 	}
 
-	return ch
+	return channel
+}
+
+// RegisterDecorator connects a handler between one input and one output.
+func (c *Conveyer) RegisterDecorator(
+	handler func(context.Context, chan string, chan string) error,
+	input, output string,
+) {
+	in, out := c.channel(input), c.channel(output)
+	c.handlers = append(c.handlers, func(ctx context.Context) error {
+		return handler(ctx, in, out)
+	})
+}
+
+// RegisterMultiplexer connects several inputs to one output.
+func (c *Conveyer) RegisterMultiplexer(
+	handler func(context.Context, []chan string, chan string) error,
+	inputs []string, output string,
+) {
+	in, out := c.channelList(inputs), c.channel(output)
+	c.handlers = append(c.handlers, func(ctx context.Context) error {
+		return handler(ctx, in, out)
+	})
+}
+
+// RegisterSeparator connects one input to several outputs.
+func (c *Conveyer) RegisterSeparator(
+	handler func(context.Context, chan string, []chan string) error,
+	input string, outputs []string,
+) {
+	in, out := c.channel(input), c.channelList(outputs)
+	c.handlers = append(c.handlers, func(ctx context.Context) error {
+		return handler(ctx, in, out)
+	})
+}
+
+func (c *Conveyer) channelList(names []string) []chan string {
+	channels := make([]chan string, len(names))
+	for i, name := range names {
+		channels[i] = c.channel(name)
+	}
+
+	return channels
 }
