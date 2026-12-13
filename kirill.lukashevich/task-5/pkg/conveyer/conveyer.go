@@ -1,7 +1,14 @@
 // Package conveyer connects string handlers through named channels.
 package conveyer
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+const undefined = "undefined"
+
+var errChannelNotFound = errors.New("chan not found")
 
 // Conveyer links registered handlers by channel name.
 type Conveyer struct {
@@ -69,4 +76,31 @@ func (c *Conveyer) channelList(names []string) []chan string {
 	}
 
 	return channels
+}
+
+// Send writes a string to the named input.
+func (c *Conveyer) Send(input, data string) error {
+	channel, ok := c.channels[input]
+	if !ok {
+		return errChannelNotFound
+	}
+
+	channel <- data
+
+	return nil
+}
+
+// Recv reads an output and returns "undefined" when it is closed and empty.
+func (c *Conveyer) Recv(output string) (string, error) {
+	channel, ok := c.channels[output]
+	if !ok {
+		return "", errChannelNotFound
+	}
+
+	value, open := <-channel
+	if !open {
+		return undefined, nil
+	}
+
+	return value, nil
 }
