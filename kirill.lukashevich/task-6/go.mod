@@ -2,7 +2,10 @@ module github.com/k1ryusha-13/task-6
 
 go 1.22.7
 
-require github.com/mdlayher/wifi v0.3.0
+require (
+	github.com/DATA-DOG/go-sqlmock v1.5.2
+	github.com/mdlayher/wifi v0.3.0
+)
 
 require (
 	github.com/google/go-cmp v0.6.0 // indirect
