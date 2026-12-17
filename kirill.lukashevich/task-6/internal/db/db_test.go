@@ -1,12 +1,16 @@
 package db_test
 
 import (
+	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/k1ryusha-13/task-6/internal/db"
 )
+
+var errDatabase = errors.New("database unavailable")
 
 type namesMethod struct {
 	name  string
@@ -28,6 +32,7 @@ func TestNames(t *testing.T) {
 			t.Parallel()
 
 			testNameResults(t, method)
+			testNameErrors(t, method)
 		})
 	}
 }
@@ -85,4 +90,65 @@ func expectQuery(t *testing.T, query string) (db.DBService, *sqlmock.ExpectedQue
 	})
 
 	return db.New(conn), mock.ExpectQuery(query)
+}
+
+func testNameErrors(t *testing.T, method namesMethod) {
+	t.Helper()
+
+	cases := []struct {
+		name   string
+		setup  func(*sqlmock.ExpectedQuery)
+		prefix string
+		cause  error
+	}{
+		{
+			name: "query fails",
+			setup: func(query *sqlmock.ExpectedQuery) {
+				query.WillReturnError(errDatabase)
+			},
+			prefix: "db query:",
+			cause:  errDatabase,
+		},
+		{
+			name: "scan fails",
+			setup: func(query *sqlmock.ExpectedQuery) {
+				rows := sqlmock.NewRows([]string{"name"}).AddRow(nil)
+
+				query.WillReturnRows(rows).RowsWillBeClosed()
+			},
+			prefix: "rows scanning:",
+		},
+		{
+			name: "reading rows fails",
+			setup: func(query *sqlmock.ExpectedQuery) {
+				rows := sqlmock.NewRows([]string{"name"}).
+					AddRow("Anna").
+					AddRow("Ivan").
+					RowError(1, errDatabase)
+
+				query.WillReturnRows(rows).RowsWillBeClosed()
+			},
+			prefix: "rows error:",
+			cause:  errDatabase,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			service, query := expectQuery(t, method.query)
+
+			tc.setup(query)
+
+			got, err := method.call(service)
+			if got != nil || err == nil || !strings.HasPrefix(err.Error(), tc.prefix) {
+				t.Fatalf("got (%v, %v), want nil and an error starting with %q", got, err, tc.prefix)
+			}
+
+			if tc.cause != nil && !errors.Is(err, tc.cause) {
+				t.Fatalf("got error %v, want wrapped %v", err, tc.cause)
+			}
+		})
+	}
 }
